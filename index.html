@@ -655,7 +655,14 @@
         const canvas = document.getElementById("playCanvas");
         const ctx = canvas.getContext("2d");
         document.getElementById("playTitle").textContent = `${game[0]} · ${game[1]}`;
-        document.getElementById("playStatus").textContent = "Collect the green cores";
+        const gameIndex = games.indexOf(game);
+        const palettes = [
+          ["#52d7cf","#ffcf66","#11172a"],["#9b8cff","#ff78a8","#171229"],
+          ["#ffad66","#52d7cf","#1d1712"],["#b9f227","#9b8cff","#11180d"],
+          ["#ff78a8","#ffcf66","#21101a"],["#52a6d7","#b9f227","#0d1722"]
+        ];
+        const palette = palettes[gameIndex % palettes.length];
+        document.getElementById("playStatus").textContent = `Mission ${gameIndex + 1}: ${game[0]} active`;
         overlay.classList.add("open");
         void overlay.offsetHeight;
         const rect = canvas.getBoundingClientRect();
@@ -669,6 +676,10 @@
         const width = rectWidth;
         const height = rectHeight;
         const mode = game[1];
+        let enemyX = 30 + (gameIndex * 47) % Math.max(60, width - 60);
+        let enemyY = 80 + (gameIndex * 31) % Math.max(80, height - 180);
+        let enemyVX = (gameIndex % 2 ? 1 : -1) * (50 + gameIndex * 3);
+        let enemyVY = (gameIndex % 3 ? 1 : -1) * (35 + gameIndex * 2);
         const modeInstructions = {
           Platform: "Move across platforms",
           Shooter: "Track and intercept targets",
@@ -713,9 +724,9 @@
           playerX = Math.max(18, Math.min(width - 18, playerX));
 
           ctx.clearRect(0, 0, width, height);
-          ctx.fillStyle = "#11172a";
+          ctx.fillStyle = palette[2];
           ctx.fillRect(0, 0, width, height);
-          ctx.strokeStyle = "rgba(185,242,39,.14)";
+          ctx.strokeStyle = `${palette[0]}33`;
           ctx.lineWidth = 1;
           for (let x = 24; x < width; x += 48) {
             ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
@@ -731,6 +742,18 @@
           ctx.fillText(`TIME  ${time}s`, width - 16, 22);
           ctx.textAlign = "left";
 
+          ctx.fillStyle = palette[0];
+          ctx.globalAlpha = 0.08;
+          ctx.beginPath();
+          ctx.arc((gameIndex * 83) % width, (gameIndex * 61) % height, 55 + gameIndex % 25, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          enemyX += enemyVX * dt;
+          enemyY += enemyVY * dt;
+          if (enemyX < 20 || enemyX > width - 20) enemyVX *= -1;
+          if (enemyY < 50 || enemyY > height - 30) enemyVY *= -1;
+
           const playerY = height - 58;
           ctx.textAlign = "center";
           ctx.fillStyle = "rgba(255,255,255,.08)";
@@ -739,8 +762,8 @@
           ctx.textAlign = "left";
 
           ctx.shadowBlur = 18;
-          ctx.shadowColor = "#ffcf66";
-          ctx.fillStyle = "#ffcf66";
+          ctx.shadowColor = palette[1];
+          ctx.fillStyle = palette[1];
           ctx.strokeStyle = "#fff7be";
           ctx.lineWidth = 3;
 
@@ -796,8 +819,8 @@
           }
 
           ctx.shadowBlur = 24;
-          ctx.shadowColor = "#52d7cf";
-          ctx.fillStyle = "#52d7cf";
+          ctx.shadowColor = palette[0];
+          ctx.fillStyle = palette[0];
           if (mode === "Racing") {
             ctx.fillRect(playerX - 18, playerY - 12, 36, 28);
             ctx.fillStyle = "#09101b";
@@ -819,6 +842,39 @@
             ctx.closePath();
             ctx.fill();
           }
+
+          ctx.shadowBlur = 14;
+          ctx.shadowColor = palette[1];
+          ctx.fillStyle = palette[1];
+          const enemyShape = gameIndex % 8;
+          if (enemyShape === 0) {
+            ctx.beginPath(); ctx.arc(enemyX, enemyY, 13, 0, Math.PI * 2); ctx.fill();
+          } else if (enemyShape === 1) {
+            ctx.fillRect(enemyX - 14, enemyY - 14, 28, 28);
+          } else if (enemyShape === 2) {
+            ctx.beginPath(); ctx.moveTo(enemyX, enemyY - 18); ctx.lineTo(enemyX + 18, enemyY + 16); ctx.lineTo(enemyX - 18, enemyY + 16); ctx.closePath(); ctx.fill();
+          } else if (enemyShape === 3) {
+            ctx.beginPath(); ctx.arc(enemyX, enemyY, 15, 0, Math.PI * 2); ctx.stroke();
+          } else if (enemyShape === 4) {
+            ctx.fillRect(enemyX - 20, enemyY - 5, 40, 10);
+            ctx.fillRect(enemyX - 5, enemyY - 20, 10, 40);
+          } else if (enemyShape === 5) {
+            ctx.beginPath(); ctx.moveTo(enemyX - 20, enemyY); ctx.lineTo(enemyX, enemyY - 16); ctx.lineTo(enemyX + 20, enemyY); ctx.lineTo(enemyX, enemyY + 16); ctx.closePath(); ctx.fill();
+          } else if (enemyShape === 6) {
+            ctx.fillRect(enemyX - 16, enemyY - 16, 32, 32);
+            ctx.fillStyle = palette[2]; ctx.fillRect(enemyX - 7, enemyY - 7, 14, 14);
+          } else {
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) {
+              const a = i * Math.PI / 5;
+              const r = i % 2 ? 9 : 18;
+              const x = enemyX + Math.cos(a) * r;
+              const y = enemyY + Math.sin(a) * r;
+              i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+            }
+            ctx.closePath(); ctx.fill();
+          }
+          ctx.shadowBlur = 0;
 
           ctx.shadowBlur = 0;
           ctx.fillStyle = "rgba(155,140,255,.38)";
