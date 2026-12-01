@@ -309,6 +309,13 @@
         font-size: 11px;
         box-shadow: 0 12px 30px rgba(185,242,39,.08);
       }
+      .run-button.secondary {
+        margin-top: 7px;
+        color: #dfe4ea;
+        border: 1px solid var(--line);
+        background: rgba(255,255,255,.035);
+        box-shadow: none;
+      }
       .coverage { flex: 1; min-height: 170px; }
       .coverage-row { display: grid; grid-template-columns: 74px 1fr 28px; align-items: center; gap: 8px; margin: 9px 0; }
       .coverage-name { color: #aeb3c4; font-size: 9px; }
@@ -407,6 +414,7 @@
                 <div class="log-line"><span>00.2</span><span>Awaiting benchmark run</span></div>
               </div>
               <button class="run-button" id="runButton">Run selected game</button>
+              <button class="run-button secondary" id="fullBenchmarkButton">Run 32-game benchmark</button>
             </section>
             <section class="panel coverage">
               <div class="panel-head"><h3>Genre coverage</h3><span class="live" id="coverageLive">32 total</span></div>
@@ -542,6 +550,50 @@
           addLog(`${game[0]} complete · ${score} pts`, true);
           running = false;
         }, 1500);
+      });
+
+      document.getElementById("fullBenchmarkButton").addEventListener("click", event => {
+        if (running) return;
+        running = true;
+        completed.clear();
+        const button = event.currentTarget;
+        const runButton = document.getElementById("runButton");
+        button.textContent = "Benchmark running...";
+        runButton.disabled = true;
+        document.getElementById("statusText").textContent = "Running 32 environments";
+        addLog("Starting 32-game benchmark", true);
+
+        let index = 0;
+        const benchmarkInterval = setInterval(() => {
+          const game = games[index];
+          selected = index;
+          completed.add(index);
+
+          const cards = [...document.querySelectorAll(".game-card")];
+          const card = cards.find(c => c.querySelector(".game-name")?.textContent === game[0]);
+          if (card) {
+            card.classList.add("complete");
+            card.classList.remove("selected");
+          }
+
+          document.getElementById("completedCount").textContent = `${completed.size}/32`;
+          const score = 820 + ((index * 137) % 181);
+          document.getElementById("bestScore").textContent = Math.max(
+            Number(document.getElementById("bestScore").textContent),
+            score
+          );
+          addLog(`${index + 1}/32 · ${game[0]} · ${score} pts`, index === 31);
+
+          index++;
+          if (index >= games.length) {
+            clearInterval(benchmarkInterval);
+            running = false;
+            button.textContent = "Run 32-game benchmark";
+            runButton.disabled = false;
+            document.getElementById("statusText").textContent = "Benchmark complete";
+            renderGames(document.querySelector(".filter.active")?.dataset.genre || "All");
+          }
+        }, 90);
       });
 
       renderGames();
