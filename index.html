@@ -668,6 +668,19 @@
 
         const width = rectWidth;
         const height = rectHeight;
+        const mode = game[1];
+        const modeInstructions = {
+          Platform: "Move across platforms",
+          Shooter: "Track and intercept targets",
+          Puzzle: "Match the violet grid blocks",
+          Racing: "Steer toward the finish marker",
+          Sports: "Carry the ball toward the goal",
+          Arcade: "Collect rotating energy cores",
+          Strategy: "Move to the capture tile",
+          Rhythm: "Follow the beat markers",
+          Fighting: "Move close to strike",
+          Adventure: "Follow the signal gate"
+        };
         let playerX = width * 0.5;
         let targetX = width * 0.5;
         let targetY = height * 0.28;
@@ -675,6 +688,7 @@
         let time = 30;
         let last = performance.now();
         let secondClock = 0;
+        document.getElementById("playStatus").textContent = modeInstructions[mode] || "Collect the target";
 
         if (playFrame) cancelAnimationFrame(playFrame);
 
@@ -717,35 +731,96 @@
           ctx.fillText(`TIME  ${time}s`, width - 16, 22);
           ctx.textAlign = "left";
 
+          const playerY = height - 58;
+          ctx.textAlign = "center";
+          ctx.fillStyle = "rgba(255,255,255,.08)";
+          ctx.font = "900 52px ui-sans-serif, system-ui";
+          ctx.fillText(mode.toUpperCase(), width * 0.5, height * 0.52);
+          ctx.textAlign = "left";
+
           ctx.shadowBlur = 18;
           ctx.shadowColor = "#ffcf66";
           ctx.fillStyle = "#ffcf66";
-          ctx.beginPath();
-          ctx.arc(targetX, targetY, 16, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.shadowBlur = 0;
           ctx.strokeStyle = "#fff7be";
           ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(targetX, targetY, 22, 0, Math.PI * 2);
-          ctx.stroke();
 
-          const playerY = height - 58;
+          if (mode === "Puzzle") {
+            ctx.fillStyle = "#9b8cff";
+            ctx.fillRect(targetX - 18, targetY - 18, 36, 36);
+            ctx.strokeRect(targetX - 18, targetY - 18, 36, 36);
+            ctx.fillStyle = "#fff";
+            ctx.fillRect(targetX - 4, targetY - 4, 8, 8);
+          } else if (mode === "Racing") {
+            ctx.fillStyle = "#171d31";
+            ctx.fillRect(0, height * 0.42, width, height * 0.58);
+            ctx.fillStyle = "#ffcf66";
+            ctx.beginPath(); ctx.moveTo(targetX, targetY - 16); ctx.lineTo(targetX - 18, targetY + 14); ctx.lineTo(targetX + 18, targetY + 14); ctx.closePath(); ctx.fill();
+          } else if (mode === "Shooter") {
+            ctx.beginPath(); ctx.arc(targetX, targetY, 14, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(targetX - 24, targetY); ctx.lineTo(targetX + 24, targetY); ctx.moveTo(targetX, targetY - 24); ctx.lineTo(targetX, targetY + 24); ctx.stroke();
+          } else if (mode === "Rhythm") {
+            ctx.fillStyle = "#ff78a8";
+            ctx.fillRect(targetX - 5, targetY - 24, 10, 48);
+            ctx.fillStyle = "#fff";
+            ctx.fillRect(targetX - 20, targetY - 3, 40, 6);
+          } else if (mode === "Sports") {
+            ctx.strokeStyle = "#52d7cf"; ctx.lineWidth = 8;
+            ctx.strokeRect(targetX - 28, targetY - 20, 56, 40);
+            ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(targetX, targetY, 10, 0, Math.PI*2); ctx.fill();
+          } else if (mode === "Fighting") {
+            ctx.fillStyle = "#ff78a8";
+            ctx.fillRect(targetX - 14, targetY - 24, 28, 48);
+            ctx.fillStyle = "#fff"; ctx.fillRect(targetX - 5, targetY - 16, 10, 8);
+          } else if (mode === "Strategy") {
+            ctx.fillStyle = "#52d7cf";
+            ctx.fillRect(targetX - 22, targetY - 22, 44, 44);
+            ctx.fillStyle = "#09101b";
+            ctx.fillRect(targetX - 12, targetY - 12, 24, 24);
+          } else if (mode === "Adventure") {
+            ctx.strokeStyle = "#9b8cff"; ctx.lineWidth = 8;
+            ctx.beginPath(); ctx.arc(targetX, targetY, 18, 0, Math.PI*2); ctx.stroke();
+            ctx.fillStyle = "#9b8cff"; ctx.fillRect(targetX - 4, targetY - 4, 8, 8);
+          } else if (mode === "Arcade") {
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+              const angle = i * Math.PI / 4;
+              const radius = i % 2 ? 10 : 20;
+              const x = targetX + Math.cos(angle) * radius;
+              const y = targetY + Math.sin(angle) * radius;
+              i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+            }
+            ctx.closePath(); ctx.fill();
+          } else {
+            ctx.beginPath(); ctx.arc(targetX, targetY, 16, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = "#fff7be"; ctx.beginPath(); ctx.arc(targetX, targetY, 24, 0, Math.PI * 2); ctx.stroke();
+          }
+
           ctx.shadowBlur = 24;
           ctx.shadowColor = "#52d7cf";
           ctx.fillStyle = "#52d7cf";
-          ctx.beginPath();
-          ctx.moveTo(playerX, playerY - 24);
-          ctx.lineTo(playerX - 22, playerY + 20);
-          ctx.lineTo(playerX + 22, playerY + 20);
-          ctx.closePath();
-          ctx.fill();
-          ctx.shadowBlur = 0;
-          ctx.fillStyle = "#09101b";
-          ctx.beginPath();
-          ctx.arc(playerX, playerY - 4, 7, 0, Math.PI * 2);
-          ctx.fill();
+          if (mode === "Racing") {
+            ctx.fillRect(playerX - 18, playerY - 12, 36, 28);
+            ctx.fillStyle = "#09101b";
+            ctx.fillRect(playerX - 12, playerY - 8, 24, 8);
+          } else if (mode === "Puzzle") {
+            ctx.fillRect(playerX - 16, playerY - 16, 32, 32);
+            ctx.fillStyle = "#09101b";
+            ctx.fillRect(playerX - 6, playerY - 6, 12, 12);
+          } else if (mode === "Sports") {
+            ctx.beginPath(); ctx.arc(playerX, playerY - 2, 18, 0, Math.PI * 2); ctx.fill();
+          } else if (mode === "Fighting") {
+            ctx.fillRect(playerX - 16, playerY - 24, 32, 48);
+            ctx.fillStyle = "#09101b"; ctx.fillRect(playerX - 7, playerY - 15, 14, 8);
+          } else {
+            ctx.beginPath();
+            ctx.moveTo(playerX, playerY - 24);
+            ctx.lineTo(playerX - 22, playerY + 20);
+            ctx.lineTo(playerX + 22, playerY + 20);
+            ctx.closePath();
+            ctx.fill();
+          }
 
+          ctx.shadowBlur = 0;
           ctx.fillStyle = "rgba(155,140,255,.38)";
           ctx.fillRect(width * 0.18, height * 0.46, 7, 58);
           ctx.fillRect(width * 0.76, height * 0.34, 7, 72);
