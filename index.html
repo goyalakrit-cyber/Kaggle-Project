@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#090b18" />
+    <title>Pulse Run — Real-Time Agent</title>
+    <style>
+      :root {
+        --ink: #090b18;
+        --panel: #111529;
+        --line: rgba(255, 255, 255, 0.09);
+        --text: #f7f7fb;
+        --muted: #979cb5;
+        --cyan: #55d8d0;
+        --violet: #9a86ff;
+        --yellow: #ffcf66;
+        --pink: #ff6fa8;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        overflow-x: hidden;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at 72% 12%, rgba(94, 70, 180, 0.18), transparent 24rem),
+          linear-gradient(145deg, #090b18 0%, #0c1021 60%, #090b18 100%);
+      }
+
+      button { font: inherit; }
+
+      .shell {
+        min-height: 100vh;
+        display: grid;
+        grid-template-columns: 76px minmax(0, 1fr);
+      }
+
+      .rail {
+        border-right: 1px solid var(--line);
+        background: rgba(8, 10, 24, 0.72);
+        backdrop-filter: blur(18px);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 22px 0;
+        position: relative;
+        z-index: 5;
+      }
+
+      .brand {
+        width: 42px;
+        height: 42px;
+        border: 1px solid rgba(85, 216, 208, 0.25);
+        border-radius: 13px;
+        display: grid;
+        place-items: center;
+        color: var(--cyan);
+        background: rgba(85, 216, 208, 0.06);
+        box-shadow: 0 0 30px rgba(85, 216, 208, 0.08);
+      }
+
+      .brand svg { width: 22px; }
+
+      .rail-nav {
+        display: grid;
+        gap: 12px;
+        margin-top: 44px;
+      }
+
+      .rail-button {
+        width: 42px;
+        height: 42px;
+        border: 0;
+        border-radius: 12px;
+        color: #777d9b;
+        background: transparent;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+      }
+
+      .rail-button.active {
+        color: var(--cyan);
+        background: rgba(85, 216, 208, 0.09);
+        box-shadow: inset 0 0 0 1px rgba(85, 216, 208, 0.12);
+      }
+
+      .rail-button svg { width: 19px; }
+
+      .avatar {
+        margin-top: auto;
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        font-weight: 800;
+        color: #15172a;
+        background: linear-gradient(135deg, #6ce8de, #b4a5ff);
+        border: 3px solid #171a2e;
+      }
+
+      main {
+        min-width: 0;
+        padding: 24px 28px 28px;
+      }
+
+      .topbar {
+        height: 54px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 18px;
+      }
+
+      .title-wrap h1 {
+        margin: 0;
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+
+      .title-wrap p {
+        margin: 4px 0 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 34px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: #b9bdd0;
+        background: rgba(255, 255, 255, 0.025);
+        font-size: 11px;
+      }
+
+      .status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--cyan);
+        box-shadow: 0 0 12px var(--cyan);
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 278px;
+        gap: 18px;
+      }
+
+      .game-card {
+        height: min(650px, calc(100vh - 124px));
+        min-height: 520px;
+        position: relative;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background:
+          radial-gradient(circle at 50% 48%, rgba(85, 216, 208, 0.07), transparent 17rem),
+          linear-gradient(180deg, rgba(19, 23, 45, 0.98), rgba(11, 14, 31, 0.98));
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .game-header {
+        position: absolute;
+        z-index: 3;
+        left: 18px;
+        right: 18px;
+        top: 16px;
+        display: flex;
+        justify-content: space-between;
+        pointer-events: none;
+      }
+
+      .metric {
+        min-width: 92px;
+        height: 52px;
+        display: grid;
+        grid-template-columns: 38px 1fr;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 7px 10px 7px 7px;
+        background: rgba(10, 12, 27, 0.68);
+        backdrop-filter: blur(12px);
+      }
+
+      .metric-icon {
+        width: 38px;
+        height: 38px;
+        border-radius: 9px;
+        display: grid;
+        place-items: center;
+        color: var(--cyan);
+        background: rgba(85, 216, 208, 0.08);
+      }
+
+      .metric-icon svg { width: 17px; }
+      .metric-label { color: var(--muted); font-size: 9px; text-transform: uppercase; letter-spacing: 0.12em; }
+      .metric-value { margin-top: 2px; font-size: 17px; font-weight: 800; line-height: 1; }
+
+      .score-metrics { display: flex; gap: 8px; }
+
+      .control-row {
+        position: absolute;
+        z-index: 4;
+        right: 18px;
+        bottom: 16px;
+        display: flex;
+        gap: 8px;
+      }
+
+      .icon-button {
+        width: 42px;
+        height: 42px;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        color: #d7daea;
+        background: rgba(10, 12, 27, 0.82);
+        backdrop-filter: blur(12px);
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+      }
+
+      .icon-button:hover { border-color: rgba(85, 216, 208, 0.35); color: var(--cyan); }
+      .icon-button svg { width: 16px; }
+
+      .overlay {
+        position: absolute;
+        z-index: 6;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: rgba(8, 10, 24, 0.32);
+        backdrop-filter: blur(3px);
+        transition: opacity 180ms ease;
+      }
+
+      .overlay.hidden { opacity: 0; pointer-events: none; }
+
+      .start-panel {
+        width: min(390px, calc(100% - 40px));
+        text-align: center;
+        padding: 28px;
+        border: 1px solid rgba(255,255,255,.1);
+        border-radius: 18px;
+        background: rgba(13, 16, 35, 0.88);
+        box-shadow: 0 25px 70px rgba(0,0,0,.35);
+      }
+
+      .start-panel .orb {
+        width: 58px;
+        height: 58px;
+        margin: 0 auto 14px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        color: #09101b;
+        background: var(--cyan);
+        box-shadow: 0 0 38px rgba(85, 216, 208, 0.35);
+      }
+
+      .orb svg { width: 28px; }
+      .start-panel h2 { margin: 0; font-size: 24px; }
+      .start-panel p { margin: 8px 0 18px; color: var(--muted); font-size: 13px; }
+
+      .primary {
+        height: 46px;
+        min-width: 168px;
+        border: 0;
+        border-radius: 11px;
+        color: #09101b;
+        background: var(--cyan);
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 12px 35px rgba(85, 216, 208, 0.16);
+      }
+
+      .side-panel {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: rgba(16, 20, 40, 0.78);
+        backdrop-filter: blur(16px);
+        padding: 16px;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+
+      .panel-head h3 {
+        margin: 0;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+      }
+
+      .live-tag {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--cyan);
+        font-size: 9px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+      }
+
+      .live-tag::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+        box-shadow: 0 0 9px currentColor;
+      }
+
+      .agent-toggle {
+        width: 100%;
+        height: 48px;
+        border: 1px solid rgba(154, 134, 255, 0.18);
+        border-radius: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 12px;
+        color: #cfd1df;
+        background: rgba(154, 134, 255, 0.06);
+        cursor: pointer;
+      }
+
+      .agent-toggle strong { font-size: 12px; }
+
+      .switch {
+        width: 36px;
+        height: 20px;
+        border-radius: 999px;
+        padding: 3px;
+        background: #343852;
+        transition: 180ms ease;
+      }
+
+      .switch::after {
+        content: "";
+        display: block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #aeb2c7;
+        transition: 180ms ease;
+      }
+
+      .agent-toggle.on { border-color: rgba(154, 134, 255, 0.42); }
+      .agent-toggle.on .switch { background: var(--violet); }
+      .agent-toggle.on .switch::after { transform: translateX(16px); background: white; }
+
+      .agent-log {
+        height: 158px;
+        margin-top: 12px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+
+      .log-line {
+        display: grid;
+        grid-template-columns: 46px 1fr;
+        color: #8e94aa;
+        font: 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      .log-line span:first-child { color: #5d637b; }
+      .log-line.highlight { color: #bec4d8; }
+      .log-line.highlight span:first-child { color: var(--violet); }
+
+      .chart-panel { flex: 1; min-height: 188px; }
+
+      .chart {
+        height: 118px;
+        display: flex;
+        align-items: end;
+        gap: 4px;
+        padding-top: 8px;
+        border-bottom: 1px solid var(--line);
+        background: repeating-linear-gradient(to bottom, transparent 0, transparent 38px, rgba(255,255,255,.035) 39px);
+      }
+
+      .chart-bar {
+        flex: 1;
+        min-width: 3px;
+        border-radius: 3px 3px 0 0;
+        background: linear-gradient(180deg, rgba(85,216,208,.9), rgba(154,134,255,.42));
+        transition: height 180ms linear;
+      }
+
+      .chart-labels {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 8px;
+        color: #626881;
+        font-size: 9px;
+      }
+
+      @media (max-width: 980px) {
+        .workspace { grid-template-columns: 1fr 240px; }
+        main { padding-inline: 18px; }
+      }
+
+      @media (max-width: 760px) {
+        .shell { grid-template-columns: 1fr; }
+        .rail { display: none; }
+        main { padding: 14px; }
+        .topbar { height: 44px; margin-bottom: 10px; }
+        .workspace { grid-template-columns: 1fr; }
+        .game-card { height: 58vh; min-height: 440px; }
+        .side-panel { display: grid; grid-template-columns: 1fr 1fr; }
+        .agent-log { height: 110px; }
+      }
+
+      @media (max-width: 520px) {
+        .status { display: none; }
+        .score-metrics .metric:last-child { display: none; }
+        .game-card { height: 62vh; }
+        .side-panel { grid-template-columns: 1fr; }
+        .chart-panel { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="rail" aria-label="Primary navigation">
+        <div class="brand" aria-label="Pulse Run">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 13h4l2-6 4 11 2-5h4" />
+          </svg>
+        </div>
+        <nav class="rail-nav">
+          <button class="rail-button active" aria-label="Game" title="Game">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="12" rx="4"/><path d="M8 12h4M10 10v4M16.5 11.5h.01M18.5 13.5h.01"/></svg>
+          </button>
+          <button class="rail-button" aria-label="Analytics" title="Analytics">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+          </button>
+          <button class="rail-button" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2H12v-.2a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L7.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H5.8v-2.6H6a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L7.2 8l1.8-1.8.1.1A1.7 1.7 0 0 0 11 6.6a1.7 1.7 0 0 0 1-1.6v-.2h2.6V5a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.4 8l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2V14h-.2a1.7 1.7 0 0 0-1.2 1z"/></svg>
+          </button>
+        </nav>
+        <div class="avatar">PX</div>
+      </aside>
+
+      <main>
+        <header class="topbar">
+          <div class="title-wrap">
+            <h1>Pulse Run</h1>
+            <p>Real-time navigation environment</p>
+          </div>
+          <div class="status"><span class="status-dot"></span><span id="systemStatus">System ready</span></div>
+        </header>
+
+        <div class="workspace">
+          <section class="game-card" id="gameCard" aria-label="Pulse Run game">
+            <canvas id="gameCanvas"></canvas>
+            <div class="game-header">
+              <div class="score-metrics">
+                <div class="metric">
+                  <div class="metric-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+                  </div>
+                  <div><div class="metric-label">Time</div><div class="metric-value" id="timeValue">0.0s</div></div>
+                </div>
+                <div class="metric">
+                  <div class="metric-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
+                  </div>
+                  <div><div class="metric-label">Score</div><div class="metric-value" id="scoreValue">000</div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="overlay" id="overlay">
+              <div class="start-panel">
+                <div class="orb">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 5l11 7-11 7z"/></svg>
+                </div>
+                <h2 id="overlayTitle">Ready to run?</h2>
+                <p id="overlayText">Avoid the blocks. Collect the light cores.</p>
+                <button class="primary" id="startButton">Start run</button>
+              </div>
+            </div>
+
+            <div class="control-row">
+              <button class="icon-button" id="pauseButton" aria-label="Pause" title="Pause">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>
+              </button>
+              <button class="icon-button" id="soundButton" aria-label="Toggle sound" title="Sound">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15 9a5 5 0 010 6M18 6a9 9 0 010 12"/></svg>
+              </button>
+            </div>
+          </section>
+
+          <aside class="side-panel">
+            <section class="panel">
+              <div class="panel-head">
+                <h3>AI Agent</h3>
+                <span class="live-tag">offline</span>
+              </div>
+              <button class="agent-toggle" id="agentToggle" aria-pressed="false">
+                <strong id="agentLabel">Enable autopilot</strong>
+                <span class="switch"></span>
+              </button>
+              <div class="agent-log" id="agentLog">
+                <div class="log-line highlight"><span>00.0</span><span>Agent initialized</span></div>
+                <div class="log-line"><span>00.1</span><span>Scanning local state</span></div>
+                <div class="log-line"><span>00.2</span><span>Awaiting input</span></div>
+              </div>
+            </section>
+
+            <section class="panel chart-panel">
+              <div class="panel-head">
+                <h3>Reaction</h3>
+                <span class="live-tag" id="latencyLabel">32 ms</span>
+              </div>
+              <div class="chart" id="chart"></div>
+              <div class="chart-labels"><span>-10s</span><span>Now</span></div>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const overlay = document.getElementById("overlay");
+      const startButton = document.getElementById("startButton");
+      const pauseButton = document.getElementById("pauseButton");
+      const agentToggle = document.getElementById("agentToggle");
+      const agentLabel = document.getElementById("agentLabel");
+      const agentLog = document.getElementById("agentLog");
+      const chart = document.getElementById("chart");
+      const scoreValue = document.getElementById("scoreValue");
+      const timeValue = document.getElementById("timeValue");
+      const systemStatus = document.getElementById("systemStatus");
+      const latencyLabel = document.getElementById("latencyLabel");
+
+      let width = 0, height = 0, dpr = 1;
+      let running = false, paused = false, agentEnabled = false;
+      let elapsed = 0, score = 0, lastTime = 0, spawnTimer = 0, coreTimer = 0;
+      let obstacles = [], cores = [], particles = [];
+      let soundEnabled = true;
+
+      const player = { x: 180, y: 0, r: 14, vy: 0, trail: [] };
+      const bars = [];
+      for (let i = 0; i < 28; i++) bars.push(22 + Math.random() * 70);
+      function drawBars() {
+        chart.innerHTML = bars.map(h => `<div class="chart-bar" style="height:${h}%"></div>`).join("");
+      }
+      drawBars();
+      const barEls = () => [...chart.children];
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = rect.width;
+        height = rect.height;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (!player.y) player.y = height * 0.5;
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      function jump() {
+        if (!running || paused) return;
+        player.vy = -285;
+        addParticles(player.x, player.y + 10, "#55d8d0", 5);
+        playTone(240, 0.025);
+      }
+
+      function playTone(frequency, duration) {
+        if (!soundEnabled) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const audio = playTone.ctx || (playTone.ctx = new AudioCtx());
+          const osc = audio.createOscillator();
+          const gain = audio.createGain();
+          osc.frequency.value = frequency;
+          gain.gain.setValueAtTime(0.035, audio.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + duration);
+          osc.connect(gain); gain.connect(audio.destination);
+          osc.start(); osc.stop(audio.currentTime + duration);
+        } catch (_) {}
+      }
+
+      function addParticles(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          particles.push({ x, y, vx: -30 - Math.random()*100, vy: (Math.random()-0.5)*120, life: 1, color });
+        }
+      }
+
+      function addLog(message, highlight = false) {
+        const line = document.createElement("div");
+        line.className = "log-line" + (highlight ? " highlight" : "");
+        line.innerHTML = `<span>${elapsed.toFixed(1)}</span><span>${message}</span>`;
+        agentLog.appendChild(line);
+        while (agentLog.children.length > 7) agentLog.removeChild(agentLog.firstElementChild);
+        agentLog.scrollTop = agentLog.scrollHeight;
+      }
+
+      function startGame() {
+        running = true; paused = false; elapsed = 0; score = 0;
+        obstacles = []; cores = []; particles = [];
+        player.x = Math.max(100, width * 0.22);
+        player.y = height * 0.5;
+        player.vy = 0;
+        overlay.classList.add("hidden");
+        systemStatus.textContent = "Run active";
+        addLog("Run started", true);
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+      }
+
+      function endGame() {
+        running = false;
+        systemStatus.textContent = "System ready";
+        document.getElementById("overlayTitle").textContent = "Run complete";
+        document.getElementById("overlayText").textContent = `Score ${score} · survived ${elapsed.toFixed(1)} seconds`;
+        startButton.textContent = "Try again";
+        overlay.classList.remove("hidden");
+      }
+
+      function togglePause() {
+        if (!running) return;
+        paused = !paused;
+        overlay.classList.toggle("hidden", !paused);
+        if (paused) {
+          document.getElementById("overlayTitle").textContent = "Run paused";
+          document.getElementById("overlayText").textContent = "The world is holding steady.";
+          startButton.textContent = "Resume";
+        } else {
+          startButton.textContent = "Start run";
+          lastTime = performance.now();
+          requestAnimationFrame(loop);
+        }
+      }
+
+      startButton.addEventListener("click", () => {
+        if (paused) togglePause();
+        else startGame();
+      });
+      pauseButton.addEventListener("click", togglePause);
+
+      canvas.addEventListener("pointerdown", jump);
+      window.addEventListener("keydown", event => {
+        if (event.code === "Space" || event.code === "ArrowUp") {
+          event.preventDefault();
+          if (!running) startGame();
+          else jump();
+        }
+        if (event.code === "KeyP") togglePause();
+      });
+
+      agentToggle.addEventListener("click", () => {
+        agentEnabled = !agentEnabled;
+        agentToggle.classList.toggle("on", agentEnabled);
+        agentToggle.setAttribute("aria-pressed", agentEnabled);
+        agentLabel.textContent = agentEnabled ? "Autopilot active" : "Enable autopilot";
+        addLog(agentEnabled ? "Autopilot engaged" : "Autopilot released", true);
+      });
+
+      document.getElementById("soundButton").addEventListener("click", event => {
+        soundEnabled = !soundEnabled;
+        event.currentTarget.style.opacity = soundEnabled ? "1" : "0.45";
+      });
+
+      function spawnObstacle() {
+        const gap = Math.max(125, 205 - elapsed * 1.15);
+        const topHeight = 70 + Math.random() * (height - gap - 140);
+        obstacles.push({ x: width + 30, top: topHeight, gap, w: 44, passed: false });
+      }
+
+      function spawnCore() {
+        cores.push({ x: width + 20, y: 90 + Math.random() * (height - 180), r: 8, phase: Math.random()*6 });
+      }
+
+      function update(dt) {
+        elapsed += dt;
+        score += dt * (8 + elapsed * 0.04);
+        const speed = 170 + Math.min(180, elapsed * 5);
+
+        player.vy += 720 * dt;
+        player.y += player.vy * dt;
+        player.trail.unshift({ x: player.x, y: player.y });
+        if (player.trail.length > 12) player.trail.pop();
+
+        if (agentEnabled) {
+          const nearest = obstacles
+            .filter(o => o.x + o.w > player.x - 20)
+            .sort((a, b) => a.x - b.x)[0];
+          if (nearest) {
+            const gapCenter = nearest.top + nearest.gap / 2;
+            const inDanger = nearest.x < player.x + 150 && nearest.x + nearest.w > player.x - 25;
+            if (inDanger && player.y > gapCenter + 18) player.vy = Math.min(player.vy, -210);
+            if (inDanger && player.y < gapCenter - 18) player.vy = Math.max(player.vy, 210);
+          } else if (player.y > height * 0.72) {
+            player.vy = -260;
+          }
+        }
+
+        if (player.y < 62) { player.y = 62; player.vy = Math.max(0, player.vy); }
+        if (player.y > height - 62) { player.y = height - 62; player.vy = Math.min(0, player.vy); }
+
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnObstacle();
+          spawnTimer = Math.max(0.78, 1.45 - elapsed * 0.012);
+        }
+        coreTimer -= dt;
+        if (coreTimer <= 0) {
+          spawnCore();
+          coreTimer = 1.4 + Math.random() * 1.5;
+        }
+
+        obstacles.forEach(o => {
+          o.x -= speed * dt;
+          if (!o.passed && o.x + o.w < player.x) {
+            o.passed = true;
+            score += 25;
+            playTone(520, 0.04);
+          }
+        });
+        obstacles = obstacles.filter(o => o.x + o.w > -20);
+
+        cores.forEach(c => c.x -= speed * dt);
+        cores = cores.filter(c => c.x + c.r > -20);
+
+        for (const o of obstacles) {
+          const hitX = player.x + player.r > o.x && player.x - player.r < o.x + o.w;
+          const hitY = player.y - player.r < o.top || player.y + player.r > o.top + o.gap;
+          if (hitX && hitY) endGame();
+        }
+
+        cores = cores.filter(c => {
+          const dx = c.x - player.x, dy = c.y - player.y;
+          if (Math.hypot(dx, dy) < c.r + player.r) {
+            score += 50;
+            addParticles(c.x, c.y, "#ffcf66", 10);
+            playTone(760, 0.06);
+            return false;
+          }
+          return true;
+        });
+
+        particles.forEach(p => {
+          p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 1.8;
+        });
+        particles = particles.filter(p => p.life > 0);
+
+        scoreValue.textContent = String(Math.floor(score)).padStart(3, "0");
+        timeValue.textContent = elapsed.toFixed(1) + "s";
+        if (Math.random() < dt * 3) {
+          const idx = Math.floor(Math.random() * bars.length);
+          bars[idx] = 18 + Math.random() * 82;
+          const el = barEls()[idx];
+          if (el) el.style.height = bars[idx] + "%";
+        }
+      }
+
+      function roundedRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+        ctx.fill();
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, width, height);
+
+        ctx.strokeStyle = "rgba(145, 153, 193, 0.055)";
+        ctx.lineWidth = 1;
+        for (let x = 0; x < width; x += 48) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+        }
+        for (let y = 48; y < height; y += 48) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+        }
+
+        ctx.strokeStyle = "rgba(85, 216, 208, 0.10)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 9]);
+        ctx.beginPath(); ctx.moveTo(0, height - 50); ctx.lineTo(width, height - 50); ctx.stroke();
+        ctx.setLineDash([]);
+
+        player.trail.forEach((t, i) => {
+          const alpha = (1 - i / player.trail.length) * 0.14;
+          ctx.beginPath();
+          ctx.fillStyle = `rgba(85, 216, 208, ${alpha})`;
+          ctx.arc(t.x - i * 5, t.y, Math.max(2, player.r - i), 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.save();
+        ctx.shadowColor = "rgba(85, 216, 208, 0.75)";
+        ctx.shadowBlur = 24;
+        ctx.beginPath();
+        ctx.fillStyle = "#63ddd5";
+        ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(255,255,255,.82)";
+        ctx.arc(player.x - 4, player.y - 5, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        obstacles.forEach(o => {
+          ctx.save();
+          ctx.shadowColor = "rgba(154, 134, 255, 0.16)";
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = "#252a48";
+          ctx.strokeStyle = "rgba(154, 134, 255, 0.32)";
+          ctx.lineWidth = 1;
+          roundedRect(o.x, 50, o.w, o.top - 50, 8);
+          ctx.strokeRect(o.x, 50, o.w, o.top - 50);
+          roundedRect(o.x, o.top + o.gap, o.w, height - o.top - o.gap - 50, 8);
+          ctx.strokeRect(o.x, o.top + o.gap, o.w, height - o.top - o.gap - 50);
+          ctx.restore();
+        });
+
+        cores.forEach(c => {
+          const pulse = 1 + Math.sin(elapsed * 5 + c.phase) * 0.12;
+          ctx.save();
+          ctx.shadowColor = "#ffcf66";
+          ctx.shadowBlur = 18;
+          ctx.fillStyle = "#ffcf66";
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.r * pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        particles.forEach(p => {
+          ctx.globalAlpha = p.life;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        });
+      }
+
+      function loop(now) {
+        if (!running || paused) { draw(); return; }
+        const dt = Math.min((now - lastTime) / 1000, 0.032);
+        lastTime = now;
+        update(dt);
+        draw();
+        if (running) requestAnimationFrame(loop);
+      }
+
+      latencyLabel.textContent = "32 ms";
+      setInterval(() => {
+        if (running) latencyLabel.textContent = (24 + Math.floor(Math.random()*18)) + " ms";
+      }, 900);
+    </script>
+  </body>
+</html>
