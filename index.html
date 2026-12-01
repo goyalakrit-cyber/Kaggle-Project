@@ -384,10 +384,10 @@
         color: var(--muted);
         font-size: 10px;
       }
-      .move-pad { display: flex; gap: 7px; }
+      .move-pad { display: flex; align-items: center; gap: 6px; }
       .move-pad button {
-        width: 46px;
-        height: 46px;
+        width: 42px;
+        height: 42px;
         border: 1px solid var(--line);
         border-radius: 10px;
         color: #dfe4ea;
@@ -445,6 +445,8 @@
         .panel { padding: 12px; }
         .agent-log { height: 96px; }
         .run-button, .load-more { min-height: 46px; }
+        .game-player-controls { align-items: flex-start; flex-direction: column; }
+        .move-pad { width: 100%; justify-content: center; flex-wrap: wrap; }
       }
       @media (max-width: 350px) {
         .game-grid { grid-template-columns: 1fr; }
@@ -710,7 +712,10 @@
           <span id="playStatus">Use arrow keys or touch controls</span>
           <div class="move-pad" aria-label="Movement controls">
             <button data-move="left" aria-label="Move left">←</button>
+            <button data-move="up" aria-label="Move up">↑</button>
+            <button data-move="down" aria-label="Move down">↓</button>
             <button data-move="right" aria-label="Move right">→</button>
+            <button data-action aria-label="Game action">GO!</button>
           </div>
         </div>
       </div>
@@ -815,6 +820,7 @@
 
       let playFrame = null;
       let playDirection = 0;
+      let playVertical = 0;
 
       function openPlayableGame(game) {
         const overlay = document.getElementById("gameOverlay");
@@ -847,24 +853,39 @@
         let enemyVX = (gameIndex % 2 ? 1 : -1) * (50 + gameIndex * 3);
         let enemyVY = (gameIndex % 3 ? 1 : -1) * (35 + gameIndex * 2);
         const modeInstructions = {
-          Platform: "Move across platforms",
-          Shooter: "Track and intercept targets",
-          Puzzle: "Match the violet grid blocks",
-          Racing: "Steer toward the finish marker",
-          Sports: "Carry the ball toward the goal",
-          Arcade: "Collect rotating energy cores",
-          Strategy: "Move to the capture tile",
-          Rhythm: "Follow the beat markers",
-          Fighting: "Move close to strike",
-          Adventure: "Follow the signal gate"
+          Platform: "Jump between floating platforms",
+          Shooter: "Aim, then tap FIRE to zap the alien",
+          Puzzle: "Line up with the gem and tap MATCH",
+          Racing: "Steer your kart and tap BOOST",
+          Sports: "Move to the ball, then KICK",
+          Arcade: "Chase the star and tap DASH",
+          Strategy: "Reach the flag and tap CAPTURE",
+          Rhythm: "Tap BEAT when the pulse reaches the ring",
+          Fighting: "Get close to the rival and tap PUNCH",
+          Adventure: "Find the treasure and tap OPEN"
         };
         let playerX = width * 0.5;
+        let playerY = height * 0.76;
         let targetX = width * 0.5;
         let targetY = height * 0.28;
         let score = 0;
         let time = 30;
         let last = performance.now();
         let secondClock = 0;
+        let beatTime = 0;
+        let jumpHeight = 0;
+        let jumpVelocity = 0;
+        let boostTime = 0;
+        let puzzleMoves = 0;
+        let agentActionTimer = 0;
+        let effects = [];
+        const actionButton = document.querySelector("[data-action]");
+        const actionLabels = {
+          Platform: "JUMP", Shooter: "FIRE", Puzzle: "MATCH", Racing: "BOOST",
+          Sports: "KICK", Arcade: "DASH", Strategy: "CAPTURE", Rhythm: "BEAT",
+          Fighting: "PUNCH", Adventure: "OPEN"
+        };
+        actionButton.textContent = actionLabels[mode] || "GO!";
         document.getElementById("playStatus").textContent = modeInstructions[mode] || "Collect the target";
 
         if (playFrame) cancelAnimationFrame(playFrame);
@@ -875,9 +896,81 @@
         };
         moveTarget();
 
+        function performAction() {
+          if (mode === "Platform") {
+            if (jumpHeight <= 0) jumpVelocity = 390;
+            return;
+          }
+          if (mode === "Racing") {
+            boostTime = 0.8;
+            score += 1;
+            document.getElementById("playStatus").textContent = `Turbo boost! Score ${score}`;
+            return;
+          }
+          if (mode === "Arcade") {
+            playDirection = targetX > playerX ? 1 : -1;
+            playVertical = targetY > playerY ? 1 : -1;
+            boostTime = 0.65;
+            document.getElementById("playStatus").textContent = "Star dash!";
+            return;
+          }
+          if (mode === "Rhythm") {
+            const phase = beatTime % 1;
+            const accuracy = Math.min(phase, 1 - phase);
+            if (accuracy < 0.19) {
+              score += 10;
+              document.getElementById("playStatus").textContent = `Perfect beat! Score ${score}`;
+            } else {
+              document.getElementById("playStatus").textContent = "Missed the beat — try again!";
+            }
+            return;
+          }
+          const distance = Math.hypot(playerX - targetX, playerY - targetY);
+          if (mode === "Shooter") {
+            effects.push({ x: playerX, y: playerY - 16, tx: targetX, ty: targetY, life: 0.2 });
+            if (Math.abs(playerX - targetX) < 70) {
+              score += 10;
+              moveTarget();
+              document.getElementById("playStatus").textContent = `Zap! Alien tagged · ${score} points`;
+            } else {
+              document.getElementById("playStatus").textContent = "Aim closer to the alien!";
+            }
+            return;
+          }
+          if (mode === "Puzzle") {
+            puzzleMoves++;
+            if (Math.abs(playerX - targetX) < 55 || puzzleMoves % 3 === 0) {
+              score += 10;
+              puzzleMoves = 0;
+              moveTarget();
+              document.getElementById("playStatus").textContent = `Gem match! Score ${score}`;
+            } else {
+              document.getElementById("playStatus").textContent = `Nice move! ${3 - puzzleMoves} more to match`;
+            }
+            return;
+          }
+          if (distance < (mode === "Fighting" ? 85 : 65)) {
+            score += mode === "Fighting" ? 15 : 10;
+            moveTarget();
+            const messages = {
+              Sports: "Goal! Great kick!",
+              Arcade: "Star collected!",
+              Strategy: "Flag captured!",
+              Fighting: "Pow! Nice punch!",
+              Adventure: "Treasure unlocked!"
+            };
+            document.getElementById("playStatus").textContent = `${messages[mode] || "Nice!"} Score ${score}`;
+          } else {
+            document.getElementById("playStatus").textContent = "Move closer to your goal first!";
+          }
+        }
+
+        actionButton.onclick = performAction;
+
         function tick(now) {
           const dt = Math.min((now - last) / 1000, 0.034);
           last = now;
+          beatTime += dt;
           secondClock += dt;
           if (secondClock >= 1) {
             secondClock -= 1;
@@ -885,9 +978,21 @@
           }
           if (agentEnabled) {
             playDirection = targetX > playerX + 10 ? 1 : targetX < playerX - 10 ? -1 : 0;
+            playVertical = targetY > playerY + 10 ? 1 : targetY < playerY - 10 ? -1 : 0;
+            agentActionTimer -= dt;
+            if (agentActionTimer <= 0) {
+              performAction();
+              agentActionTimer = 0.7;
+            }
           }
-          playerX += playDirection * 280 * dt;
+          playerX += playDirection * (280 + (boostTime > 0 ? 180 : 0)) * dt;
+          playerY += playVertical * 240 * dt;
+          boostTime = Math.max(0, boostTime - dt);
           playerX = Math.max(18, Math.min(width - 18, playerX));
+          playerY = Math.max(50, Math.min(height - 35, playerY));
+          jumpHeight = Math.max(0, jumpHeight + jumpVelocity * dt);
+          jumpVelocity -= 900 * dt;
+          if (jumpHeight <= 0) { jumpHeight = 0; jumpVelocity = 0; }
 
           ctx.clearRect(0, 0, width, height);
           ctx.fillStyle = palette[2];
@@ -905,7 +1010,7 @@
           ctx.font = "700 11px ui-monospace, monospace";
           ctx.fillText(`TARGET  ${targetX.toFixed(0)}:${targetY.toFixed(0)}`, 16, 22);
           ctx.textAlign = "right";
-          ctx.fillText(`TIME  ${time}s`, width - 16, 22);
+          ctx.fillText(`★ ${score}     TIME ${time}s`, width - 16, 22);
           ctx.textAlign = "left";
 
           ctx.fillStyle = palette[0];
@@ -919,8 +1024,12 @@
           enemyY += enemyVY * dt;
           if (enemyX < 20 || enemyX > width - 20) enemyVX *= -1;
           if (enemyY < 50 || enemyY > height - 30) enemyVY *= -1;
+          if (mode === "Shooter" || mode === "Fighting" || mode === "Strategy") {
+            targetX = enemyX;
+            targetY = enemyY;
+          }
 
-          const playerY = height - 58;
+          const drawPlayerY = playerY - jumpHeight;
           ctx.textAlign = "center";
           ctx.fillStyle = "rgba(255,255,255,.08)";
           ctx.font = "900 52px ui-sans-serif, system-ui";
@@ -952,6 +1061,11 @@
             ctx.fillRect(targetX - 5, targetY - 24, 10, 48);
             ctx.fillStyle = "#fff";
             ctx.fillRect(targetX - 20, targetY - 3, 40, 6);
+            ctx.strokeStyle = "#ff78a8";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(targetX, targetY, 29 + Math.abs(Math.sin(beatTime * Math.PI * 2)) * 16, 0, Math.PI * 2);
+            ctx.stroke();
           } else if (mode === "Sports") {
             ctx.strokeStyle = "#52d7cf"; ctx.lineWidth = 8;
             ctx.strokeRect(targetX - 28, targetY - 20, 56, 40);
@@ -988,23 +1102,23 @@
           ctx.shadowColor = palette[0];
           ctx.fillStyle = palette[0];
           if (mode === "Racing") {
-            ctx.fillRect(playerX - 18, playerY - 12, 36, 28);
+            ctx.fillRect(playerX - 18, drawPlayerY - 12, 36, 28);
             ctx.fillStyle = "#09101b";
-            ctx.fillRect(playerX - 12, playerY - 8, 24, 8);
+            ctx.fillRect(playerX - 12, drawPlayerY - 8, 24, 8);
           } else if (mode === "Puzzle") {
-            ctx.fillRect(playerX - 16, playerY - 16, 32, 32);
+            ctx.fillRect(playerX - 16, drawPlayerY - 16, 32, 32);
             ctx.fillStyle = "#09101b";
-            ctx.fillRect(playerX - 6, playerY - 6, 12, 12);
+            ctx.fillRect(playerX - 6, drawPlayerY - 6, 12, 12);
           } else if (mode === "Sports") {
-            ctx.beginPath(); ctx.arc(playerX, playerY - 2, 18, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(playerX, drawPlayerY - 2, 18, 0, Math.PI * 2); ctx.fill();
           } else if (mode === "Fighting") {
-            ctx.fillRect(playerX - 16, playerY - 24, 32, 48);
-            ctx.fillStyle = "#09101b"; ctx.fillRect(playerX - 7, playerY - 15, 14, 8);
+            ctx.fillRect(playerX - 16, drawPlayerY - 24, 32, 48);
+            ctx.fillStyle = "#09101b"; ctx.fillRect(playerX - 7, drawPlayerY - 15, 14, 8);
           } else {
             ctx.beginPath();
-            ctx.moveTo(playerX, playerY - 24);
-            ctx.lineTo(playerX - 22, playerY + 20);
-            ctx.lineTo(playerX + 22, playerY + 20);
+            ctx.moveTo(playerX, drawPlayerY - 24);
+            ctx.lineTo(playerX - 22, drawPlayerY + 20);
+            ctx.lineTo(playerX + 22, drawPlayerY + 20);
             ctx.closePath();
             ctx.fill();
           }
@@ -1042,17 +1156,25 @@
           }
           ctx.shadowBlur = 0;
 
+          effects = effects.filter(effect => effect.life > 0);
+          effects.forEach(effect => {
+            effect.life -= dt;
+            ctx.strokeStyle = palette[0];
+            ctx.lineWidth = 5;
+            ctx.globalAlpha = Math.max(0, effect.life / 0.2);
+            ctx.beginPath();
+            ctx.moveTo(effect.x, effect.y);
+            ctx.lineTo(effect.tx, effect.ty);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          });
           ctx.shadowBlur = 0;
-          ctx.fillStyle = "rgba(155,140,255,.38)";
-          ctx.fillRect(width * 0.18, height * 0.46, 7, 58);
-          ctx.fillRect(width * 0.76, height * 0.34, 7, 72);
 
-          if (Math.hypot(playerX - targetX, playerY - targetY) < 34) {
+          const targetReached = Math.hypot(playerX - targetX, (mode === "Platform" ? drawPlayerY : playerY) - targetY) < (mode === "Platform" ? 38 : 34);
+          if ((mode === "Arcade" || mode === "Adventure" || mode === "Platform" || mode === "Racing") && targetReached) {
             score += 10;
             moveTarget();
-            document.getElementById("playStatus").textContent = `Score ${score} · ${time}s remaining`;
-          } else {
-            document.getElementById("playStatus").textContent = `Score ${score} · ${time}s remaining`;
+            document.getElementById("playStatus").textContent = `${mode === "Adventure" ? "Found a treasure!" : mode === "Platform" ? "Platform star collected!" : mode === "Racing" ? "Checkpoint reached!" : "Star collected!"} Score ${score}`;
           }
 
           if (time <= 0) {
@@ -1075,24 +1197,40 @@
         if (playFrame) cancelAnimationFrame(playFrame);
         playFrame = null;
         playDirection = 0;
+        playVertical = 0;
         document.getElementById("gameOverlay").classList.remove("open");
       });
 
       document.querySelectorAll("[data-move]").forEach(button => {
-        const start = () => playDirection = button.dataset.move === "left" ? -1 : 1;
-        const stop = () => playDirection = 0;
+        const start = () => {
+          if (button.dataset.move === "left") playDirection = -1;
+          if (button.dataset.move === "right") playDirection = 1;
+          if (button.dataset.move === "up") playVertical = -1;
+          if (button.dataset.move === "down") playVertical = 1;
+        };
+        const stop = () => {
+          if (button.dataset.move === "left" || button.dataset.move === "right") playDirection = 0;
+          if (button.dataset.move === "up" || button.dataset.move === "down") playVertical = 0;
+        };
         button.addEventListener("pointerdown", start);
         button.addEventListener("pointerup", stop);
         button.addEventListener("pointerleave", stop);
       });
 
       window.addEventListener("keydown", event => {
-        if (event.key === "ArrowLeft") playDirection = -1;
-        if (event.key === "ArrowRight") playDirection = 1;
+        if (event.key === "ArrowLeft") { playDirection = -1; event.preventDefault(); }
+        if (event.key === "ArrowRight") { playDirection = 1; event.preventDefault(); }
+        if (event.key === "ArrowUp") { playVertical = -1; event.preventDefault(); }
+        if (event.key === "ArrowDown") { playVertical = 1; event.preventDefault(); }
+        if (event.code === "Space" && document.getElementById("gameOverlay").classList.contains("open")) {
+          event.preventDefault();
+          document.querySelector("[data-action]").click();
+        }
         if (event.key === "Escape") document.getElementById("closeGame").click();
       });
       window.addEventListener("keyup", event => {
         if (event.key === "ArrowLeft" || event.key === "ArrowRight") playDirection = 0;
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") playVertical = 0;
       });
 
       document.getElementById("loadMoreButton").addEventListener("click", () => {
