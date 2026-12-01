@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#090b12" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <title>ArcadeLab — Offline Browser Agent</title>
     <style>
       :root {
@@ -327,6 +328,7 @@
         background: rgba(255,255,255,.035);
         box-shadow: none;
       }
+      .run-button:disabled { opacity: .58; cursor: wait; }
       .coverage { flex: 1; min-height: 170px; }
       .coverage-row { display: grid; grid-template-columns: 74px 1fr 28px; align-items: center; gap: 8px; margin: 9px 0; }
       .coverage-name { color: #aeb3c4; font-size: 9px; }
@@ -563,28 +565,26 @@
         const game = games[selected];
         const card = [...document.querySelectorAll(".game-card")].find(c => c.querySelector(".game-name").textContent === game[0]);
         if (card) card.classList.add("running");
-        event.currentTarget.textContent = "Agent running...";
+        event.currentTarget.textContent = "Running...";
+        event.currentTarget.disabled = true;
         document.getElementById("statusText").textContent = "Evaluating environment";
         addLog(`Starting ${game[0]}`, true);
 
-        setTimeout(() => {
-          addLog("Perception stream active");
-        }, 120);
-        setTimeout(() => {
-          addLog(agentEnabled ? "Policy selected action" : "Heuristic selected action");
-        }, 260);
-        setTimeout(() => {
+        window.setTimeout(() => {
+          addLog(agentEnabled ? "Policy action executed" : "Heuristic action executed");
           completed.add(selected);
           if (card) card.classList.remove("running");
           if (card) card.classList.add("complete");
           const score = 820 + Math.floor(Math.random() * 180);
-          document.getElementById("bestScore").textContent = score;
+          const best = document.getElementById("bestScore");
+          best.textContent = Math.max(Number(best.textContent) || 0, score);
           document.getElementById("completedCount").textContent = `${completed.size}/32`;
           event.currentTarget.textContent = "Run selected game";
+          event.currentTarget.disabled = false;
           document.getElementById("statusText").textContent = "Agent ready";
           addLog(`${game[0]} complete · ${score} pts`, true);
           running = false;
-        }, 480);
+        }, 280);
       });
 
       document.getElementById("fullBenchmarkButton").addEventListener("click", event => {
