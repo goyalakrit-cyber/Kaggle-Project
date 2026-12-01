@@ -203,6 +203,17 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 9px;
       }
+      .load-more {
+        width: 100%;
+        height: 38px;
+        margin-top: 10px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        color: #dfe4ea;
+        background: rgba(255,255,255,.035);
+        font-size: 10px;
+        font-weight: 800;
+      }
       .game-card {
         min-width: 0;
         height: 112px;
@@ -399,6 +410,7 @@
                 <div class="filters" id="filters"></div>
               </div>
               <div class="game-grid" id="gameGrid"></div>
+              <button class="load-more" id="loadMoreButton">Load more games · 16 remaining</button>
             </div>
           </section>
 
@@ -450,6 +462,8 @@
       let agentEnabled = false;
       let elapsed = 0;
       let running = false;
+      let visibleLimit = 16;
+      let currentFilter = "All";
 
       const filters = document.getElementById("filters");
       const gameGrid = document.getElementById("gameGrid");
@@ -469,10 +483,14 @@
         filters.appendChild(button);
       });
 
-      function renderGames(filter = "All") {
+      function renderGames(filter = "All", limit = 16) {
+        currentFilter = filter;
         gameGrid.innerHTML = "";
-        games.forEach((game, index) => {
-          if (filter !== "All" && game[1] !== filter) return;
+        visibleLimit = limit;
+        const filteredGames = filter === "All"
+          ? games.map((game, index) => ({ game, index }))
+          : games.map((game, index) => ({ game, index })).filter(item => item.game[1] === filter);
+        filteredGames.slice(0, visibleLimit).forEach(({ game, index }) => {
           const card = document.createElement("button");
           card.className = "game-card" + (index === selected ? " selected" : "") + (completed.has(index) ? " complete" : "");
           card.style.setProperty("--card-accent", game[3]);
@@ -491,6 +509,18 @@
           });
           gameGrid.appendChild(card);
         });
+        updateLoadMore(filteredGames.length);
+      }
+
+      function updateLoadMore(total) {
+        const button = document.getElementById("loadMoreButton");
+        const remaining = total - visibleLimit;
+        if (remaining <= 0) {
+          button.style.display = "none";
+        } else {
+          button.style.display = "block";
+          button.textContent = `Load more games · ${remaining} remaining`;
+        }
       }
 
       function renderCoverage() {
@@ -503,6 +533,11 @@
           coverage.appendChild(row);
         });
       }
+
+      document.getElementById("loadMoreButton").addEventListener("click", () => {
+        renderGames(currentFilter, 32);
+        document.getElementById("loadMoreButton").style.display = "none";
+      });
 
       function addLog(message, highlight = false) {
         elapsed += 0.1;
