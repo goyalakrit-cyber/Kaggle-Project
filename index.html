@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#090b12" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <title>ArcadeLab — Offline Browser Agent</title>
+    <title>Game Galaxy — Play, Explore, Learn</title>
     <style>
       :root {
         --bg: #090b12;
@@ -451,6 +451,172 @@
         .game-card { height: 108px; }
         .stat-icon { display: none; }
       }
+      /* Playful, high-contrast arcade theme */
+      :root {
+        --bg: #f5f4ff;
+        --panel: #ffffff;
+        --panel-2: #fff9eb;
+        --line: #e7e4f4;
+        --text: #272443;
+        --muted: #716f8b;
+        --lime: #ffca3a;
+        --cyan: #23b9c9;
+        --violet: #8165e8;
+        --orange: #ff9059;
+        --pink: #f36a9c;
+      }
+      body {
+        background:
+          radial-gradient(ellipse at 10% 12%, rgba(255, 202, 58, .26), transparent 22rem),
+          radial-gradient(ellipse at 85% 4%, rgba(129, 101, 232, .17), transparent 26rem),
+          radial-gradient(ellipse at 70% 85%, rgba(35, 185, 201, .12), transparent 28rem),
+          var(--bg);
+      }
+      .rail {
+        background: linear-gradient(180deg, #6d54d8, #4936a8);
+        border-color: rgba(255,255,255,.2);
+      }
+      .mark {
+        border: 2px solid rgba(255,255,255,.45);
+        color: #4936a8;
+        background: #ffda61;
+        box-shadow: 0 5px 0 rgba(43,31,104,.24);
+      }
+      .rail-button { color: rgba(255,255,255,.72); }
+      .rail-button.active {
+        color: #4936a8;
+        background: #fff;
+        box-shadow: 0 4px 0 rgba(43,31,104,.2);
+      }
+      .avatar { color: #4936a8; background: #ffda61; }
+      .brand-title h1 {
+        color: #30245f;
+        font-size: 21px;
+        font-weight: 900;
+        letter-spacing: -.04em;
+      }
+      .beta {
+        border: 0;
+        border-radius: 999px;
+        padding: 6px 10px;
+        color: #45329e;
+        background: #e7deff;
+        font-size: 9px;
+      }
+      .status, .icon-button {
+        border-color: #e4e0f1;
+        color: #554f79;
+        background: rgba(255,255,255,.78);
+      }
+      .stat, .panel, .catalog {
+        border-color: #e5e1f1;
+        background: rgba(255,255,255,.92);
+        box-shadow: 0 8px 24px rgba(58,45,119,.06);
+      }
+      .stat {
+        border-radius: 17px;
+        border-bottom: 3px solid #e8e4f3;
+      }
+      .stat:nth-child(1) { border-bottom-color: #28c6cb; }
+      .stat:nth-child(2) { border-bottom-color: #9c7af5; }
+      .stat:nth-child(3) { border-bottom-color: #ffae5d; }
+      .stat:nth-child(4) { border-bottom-color: #f36a9c; }
+      .stat-icon {
+        border-radius: 13px;
+        color: #159ca9;
+        background: #ddf8f6;
+      }
+      .stat-icon.purple { color: #7956df; background: #eee8ff; }
+      .stat-icon.cyan { color: #159ca9; background: #ddf8f6; }
+      .stat-icon.orange { color: #e37c35; background: #fff0dc; }
+      .stat-label, .game-genre { color: #716f8b; }
+      .catalog { border-radius: 20px; padding: 17px; }
+      .catalog-head h2, .panel-head h3 { color: #352c65; font-weight: 900; }
+      .filter {
+        border-color: #e5e0f2;
+        color: #686580;
+        background: #fff;
+        font-weight: 700;
+      }
+      .filter.active {
+        border-color: #7657dc;
+        color: #fff;
+        background: #7657dc;
+        box-shadow: 0 3px 0 #533aa9;
+      }
+      .game-card {
+        border: 2px solid rgba(255,255,255,.95);
+        border-radius: 16px;
+        background: linear-gradient(145deg, var(--card-soft), #fff);
+        color: #30294f;
+        box-shadow: 0 4px 0 rgba(76,60,142,.1), 0 8px 16px rgba(76,60,142,.06);
+      }
+      .game-card:hover {
+        transform: translateY(-4px) rotate(-.5deg);
+        border-color: var(--card-accent);
+        box-shadow: 0 7px 0 rgba(76,60,142,.1), 0 12px 22px rgba(76,60,142,.12);
+      }
+      .game-card.selected {
+        border-color: var(--card-accent);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--card-accent) 25%, transparent), 0 6px 0 rgba(76,60,142,.1);
+      }
+      .game-id { color: #77718d; font-weight: 800; }
+      .game-state { background: #d7d2e6; }
+      .game-icon {
+        border-radius: 13px;
+        box-shadow: 0 3px 0 rgba(54,44,94,.08);
+      }
+      .agent-toggle {
+        border-color: #ded6fb;
+        color: #47368d;
+        background: #f3efff;
+      }
+      .switch { background: #c9c4da; }
+      .switch::after { background: #fff; }
+      .agent-toggle.on .switch { background: #8062e8; }
+      .agent-toggle.on .switch::after { background: #fff; }
+      .log-line { color: #696781; }
+      .log-line span:first-child { color: #938da9; }
+      .log-line.highlight { color: #453786; }
+      .log-line.highlight span:first-child { color: #6b50d5; }
+      .live { color: #159b75; }
+      .run-button {
+        border-radius: 13px;
+        color: #30245f;
+        background: #ffcf4d;
+        box-shadow: 0 4px 0 #e7a92b, 0 8px 16px rgba(231,169,43,.16);
+      }
+      .run-button:active { transform: translateY(2px); box-shadow: 0 2px 0 #e7a92b; }
+      .run-button.secondary {
+        border-color: #ded6fb;
+        color: #5944a2;
+        background: #f1edff;
+        box-shadow: 0 3px 0 #ded6fb;
+      }
+      .load-more {
+        border-color: #dfd8f6;
+        color: #5944a2;
+        background: #f5f1ff;
+      }
+      .coverage-track { background: #eeebf7; }
+      .coverage-fill { background: linear-gradient(90deg, #23b9c9, #8165e8); }
+      .game-player {
+        border-color: #dcd7ed;
+        background: #fff;
+      }
+      .game-player-head {
+        border-color: #e7e4f4;
+        color: #30245f;
+      }
+      .game-player-controls { color: #716f8b; }
+      .move-pad button, .close-game {
+        border-color: #dfd9ef;
+        color: #4936a8;
+        background: #f3efff;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+      }
     </style>
   </head>
   <body>
@@ -474,8 +640,8 @@
       <main>
         <header class="topbar">
           <div class="brand-title">
-            <h1>ArcadeLab</h1>
-            <span class="beta">OFFLINE</span>
+            <h1>Game Galaxy</h1>
+            <span class="beta">PLAY ZONE ✦</span>
           </div>
           <div class="top-actions">
             <div class="status"><span class="status-dot"></span><span id="statusText">Agent ready</span></div>
