@@ -329,6 +329,69 @@
         box-shadow: none;
       }
       .run-button:disabled { opacity: .58; cursor: wait; }
+      .game-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: none;
+        place-items: center;
+        padding: 18px;
+        background: rgba(4, 6, 12, 0.82);
+        backdrop-filter: blur(14px);
+      }
+      .game-overlay.open { display: grid; }
+      .game-player {
+        width: min(720px, 100%);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        overflow: hidden;
+        background: #10131d;
+        box-shadow: 0 30px 90px rgba(0,0,0,.5);
+      }
+      .game-player-head {
+        height: 58px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+      }
+      .game-player-head strong { font-size: 13px; }
+      .close-game {
+        width: 34px;
+        height: 34px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        color: #dfe4ea;
+        background: rgba(255,255,255,.04);
+      }
+      #playCanvas {
+        display: block;
+        width: 100%;
+        height: min(58vh, 430px);
+        background: #0b0e19;
+        touch-action: none;
+      }
+      .game-player-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-height: 64px;
+        padding: 9px 14px;
+        color: var(--muted);
+        font-size: 10px;
+      }
+      .move-pad { display: flex; gap: 7px; }
+      .move-pad button {
+        width: 46px;
+        height: 46px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        color: #dfe4ea;
+        background: rgba(255,255,255,.04);
+        touch-action: manipulation;
+      }
       .coverage { flex: 1; min-height: 170px; }
       .coverage-row { display: grid; grid-template-columns: 74px 1fr 28px; align-items: center; gap: 8px; margin: 9px 0; }
       .coverage-name { color: #aeb3c4; font-size: 9px; }
@@ -348,14 +411,43 @@
         .game-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
         .side-panel { display: grid; grid-template-columns: 1fr 1fr; }
         .coverage { min-height: 0; }
+        button, .game-card, .filter { touch-action: manipulation; }
+        .topbar {
+          position: sticky;
+          top: 0;
+          z-index: 15;
+          background: rgba(9,11,18,.96);
+          backdrop-filter: blur(14px);
+        }
       }
       @media (max-width: 520px) {
+        html { -webkit-text-size-adjust: 100%; }
+        body { overflow-x: hidden; }
+        main { padding: 8px 10px 24px; }
+        .topbar { height: 50px; }
+        .brand-title h1 { font-size: 16px; }
         .top-actions .status { display: none; }
+        .workspace { min-height: 0; }
+        .stats { gap: 7px; margin-bottom: 8px; }
+        .stat { min-height: 64px; padding: 9px; gap: 8px; }
+        .stat-icon { width: 32px; height: 32px; }
+        .stat-value { font-size: 17px; }
         .catalog-head { align-items: flex-start; flex-direction: column; gap: 10px; }
         .filters { width: 100%; }
-        .game-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+        .filter { height: 32px; padding-inline: 12px; }
+        .game-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+        .game-card { height: 118px; min-height: 118px; }
+        .game-icon { width: 36px; height: 36px; }
         .side-panel { grid-template-columns: 1fr; }
         .coverage { display: none; }
+        .panel { padding: 12px; }
+        .agent-log { height: 96px; }
+        .run-button, .load-more { min-height: 46px; }
+      }
+      @media (max-width: 350px) {
+        .game-grid { grid-template-columns: 1fr; }
+        .game-card { height: 108px; }
+        .stat-icon { display: none; }
       }
     </style>
   </head>
@@ -437,6 +529,23 @@
           </aside>
         </div>
       </main>
+    </div>
+
+    <div class="game-overlay" id="gameOverlay" role="dialog" aria-modal="true" aria-label="Playable game">
+      <div class="game-player">
+        <div class="game-player-head">
+          <strong id="playTitle">Game</strong>
+          <button class="close-game" id="closeGame" aria-label="Close game">×</button>
+        </div>
+        <canvas id="playCanvas"></canvas>
+        <div class="game-player-controls">
+          <span id="playStatus">Use arrow keys or touch controls</span>
+          <div class="move-pad" aria-label="Movement controls">
+            <button data-move="left" aria-label="Move left">←</button>
+            <button data-move="right" aria-label="Move right">→</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <script>
@@ -536,6 +645,126 @@
         });
       }
 
+      let playFrame = null;
+      let playDirection = 0;
+
+      function openPlayableGame(game) {
+        const overlay = document.getElementById("gameOverlay");
+        const canvas = document.getElementById("playCanvas");
+        const ctx = canvas.getContext("2d");
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const width = rect.width;
+        const height = rect.height;
+        let playerX = width * 0.5;
+        let targetX = width * 0.5;
+        let targetY = height * 0.28;
+        let score = 0;
+        let time = 30;
+        let last = performance.now();
+        let secondClock = 0;
+
+        document.getElementById("playTitle").textContent = `${game[0]} · ${game[1]}`;
+        document.getElementById("playStatus").textContent = "Collect the green cores";
+        overlay.classList.add("open");
+        if (playFrame) cancelAnimationFrame(playFrame);
+
+        const moveTarget = () => {
+          targetX = 35 + Math.random() * Math.max(35, width - 70);
+          targetY = 45 + Math.random() * Math.max(45, height - 90);
+        };
+        moveTarget();
+
+        function tick(now) {
+          const dt = Math.min((now - last) / 1000, 0.034);
+          last = now;
+          secondClock += dt;
+          if (secondClock >= 1) {
+            secondClock -= 1;
+            time--;
+          }
+          playerX += playDirection * 280 * dt;
+          playerX = Math.max(18, Math.min(width - 18, playerX));
+
+          ctx.clearRect(0, 0, width, height);
+          ctx.fillStyle = "#0b0e19";
+          ctx.fillRect(0, 0, width, height);
+          ctx.strokeStyle = "rgba(185,242,39,.08)";
+          ctx.lineWidth = 1;
+          for (let x = 24; x < width; x += 48) {
+            ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+          }
+          for (let y = 24; y < height; y += 48) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+          }
+
+          ctx.shadowBlur = 18;
+          ctx.shadowColor = "#b9f227";
+          ctx.fillStyle = "#b9f227";
+          ctx.beginPath();
+          ctx.arc(targetX, targetY, 10, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.shadowBlur = 20;
+          ctx.shadowColor = game[3];
+          ctx.fillStyle = game[3];
+          ctx.beginPath();
+          ctx.arc(playerX, height - 52, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          if (Math.hypot(playerX - targetX, height - 52 - targetY) < 28) {
+            score += 10;
+            moveTarget();
+            document.getElementById("playStatus").textContent = `Score ${score} · ${time}s remaining`;
+          } else {
+            document.getElementById("playStatus").textContent = `Score ${score} · ${time}s remaining`;
+          }
+
+          if (time <= 0) {
+            completed.add(selected);
+            const card = [...document.querySelectorAll(".game-card")].find(c => c.querySelector(".game-name")?.textContent === game[0]);
+            if (card) card.classList.add("complete");
+            document.getElementById("completedCount").textContent = `${completed.size}/32`;
+            document.getElementById("bestScore").textContent = Math.max(Number(document.getElementById("bestScore").textContent) || 0, score);
+            document.getElementById("playStatus").textContent = `Finished · Score ${score}`;
+            addLog(`${game[0]} complete · ${score} pts`, true);
+            playFrame = null;
+            return;
+          }
+          playFrame = requestAnimationFrame(tick);
+        }
+        playFrame = requestAnimationFrame(tick);
+      }
+
+      document.getElementById("closeGame").addEventListener("click", () => {
+        if (playFrame) cancelAnimationFrame(playFrame);
+        playFrame = null;
+        playDirection = 0;
+        document.getElementById("gameOverlay").classList.remove("open");
+      });
+
+      document.querySelectorAll("[data-move]").forEach(button => {
+        const start = () => playDirection = button.dataset.move === "left" ? -1 : 1;
+        const stop = () => playDirection = 0;
+        button.addEventListener("pointerdown", start);
+        button.addEventListener("pointerup", stop);
+        button.addEventListener("pointerleave", stop);
+      });
+
+      window.addEventListener("keydown", event => {
+        if (event.key === "ArrowLeft") playDirection = -1;
+        if (event.key === "ArrowRight") playDirection = 1;
+        if (event.key === "Escape") document.getElementById("closeGame").click();
+      });
+      window.addEventListener("keyup", event => {
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") playDirection = 0;
+      });
+
       document.getElementById("loadMoreButton").addEventListener("click", () => {
         renderGames(currentFilter, 32);
         document.getElementById("loadMoreButton").style.display = "none";
@@ -560,31 +789,10 @@
       });
 
       document.getElementById("runButton").addEventListener("click", event => {
-        if (running) return;
-        running = true;
         const game = games[selected];
-        const card = [...document.querySelectorAll(".game-card")].find(c => c.querySelector(".game-name").textContent === game[0]);
-        if (card) card.classList.add("running");
-        event.currentTarget.textContent = "Running...";
-        event.currentTarget.disabled = true;
-        document.getElementById("statusText").textContent = "Evaluating environment";
         addLog(`Starting ${game[0]}`, true);
-
-        window.setTimeout(() => {
-          addLog(agentEnabled ? "Policy action executed" : "Heuristic action executed");
-          completed.add(selected);
-          if (card) card.classList.remove("running");
-          if (card) card.classList.add("complete");
-          const score = 820 + Math.floor(Math.random() * 180);
-          const best = document.getElementById("bestScore");
-          best.textContent = Math.max(Number(best.textContent) || 0, score);
-          document.getElementById("completedCount").textContent = `${completed.size}/32`;
-          event.currentTarget.textContent = "Run selected game";
-          event.currentTarget.disabled = false;
-          document.getElementById("statusText").textContent = "Agent ready";
-          addLog(`${game[0]} complete · ${score} pts`, true);
-          running = false;
-        }, 280);
+        document.getElementById("statusText").textContent = "Game active";
+        openPlayableGame(game);
       });
 
       document.getElementById("fullBenchmarkButton").addEventListener("click", event => {
