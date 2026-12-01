@@ -569,10 +569,10 @@
 
         setTimeout(() => {
           addLog("Perception stream active");
-        }, 450);
+        }, 120);
         setTimeout(() => {
           addLog(agentEnabled ? "Policy selected action" : "Heuristic selected action");
-        }, 900);
+        }, 260);
         setTimeout(() => {
           completed.add(selected);
           if (card) card.classList.remove("running");
@@ -584,7 +584,7 @@
           document.getElementById("statusText").textContent = "Agent ready";
           addLog(`${game[0]} complete · ${score} pts`, true);
           running = false;
-        }, 1500);
+        }, 480);
       });
 
       document.getElementById("fullBenchmarkButton").addEventListener("click", event => {
@@ -628,7 +628,7 @@
             document.getElementById("statusText").textContent = "Benchmark complete";
             renderGames(document.querySelector(".filter.active")?.dataset.genre || "All");
           }
-        }, 90);
+        }, 35);
       });
 
       renderGames();
