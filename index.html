@@ -879,6 +879,26 @@
         let puzzleMoves = 0;
         let agentActionTimer = 0;
         let effects = [];
+        let particles = [];
+        let lives = 3;
+        let combo = 0;
+        let invulnerable = 0;
+        let powerupClock = 3;
+        let powerup = null;
+        let soundContext = null;
+        const skyDots = Array.from({ length: 42 }, () => ({
+          x: Math.random() * width, y: Math.random() * height,
+          size: 1 + Math.random() * 2, phase: Math.random() * Math.PI * 2
+        }));
+        const monsterEmojis = ["👾", "🐙", "🦇", "🤖", "🦖", "👻", "🛸", "🐲"];
+        const playerEmojis = {
+          Platform: "🐸", Shooter: "🚀", Puzzle: "🦊", Racing: "🏎️", Sports: "⚽",
+          Arcade: "🐰", Strategy: "🧙", Rhythm: "🐼", Fighting: "🥷", Adventure: "🦄"
+        };
+        const targetEmojis = {
+          Platform: "⭐", Shooter: "👾", Puzzle: "💎", Racing: "🏁", Sports: "🥅",
+          Arcade: "🌟", Strategy: "🚩", Rhythm: "🎵", Fighting: "🥊", Adventure: "🗝️"
+        };
         const actionButton = document.querySelector("[data-action]");
         const actionLabels = {
           Platform: "JUMP", Shooter: "FIRE", Puzzle: "MATCH", Racing: "BOOST",
@@ -896,32 +916,80 @@
         };
         moveTarget();
 
+        function popStars(x, y, color, count = 12) {
+          for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 45 + Math.random() * 150;
+            particles.push({
+              x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+              life: 0.45 + Math.random() * 0.55, color, size: 2 + Math.random() * 4
+            });
+          }
+        }
+
+        function playSound(frequency = 600) {
+          try {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContext) return;
+            soundContext = soundContext || new AudioContext();
+            const oscillator = soundContext.createOscillator();
+            const gain = soundContext.createGain();
+            oscillator.type = "sine";
+            oscillator.frequency.setValueAtTime(frequency, soundContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.5, soundContext.currentTime + 0.09);
+            gain.gain.setValueAtTime(0.06, soundContext.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, soundContext.currentTime + 0.12);
+            oscillator.connect(gain);
+            gain.connect(soundContext.destination);
+            oscillator.start();
+            oscillator.stop(soundContext.currentTime + 0.12);
+          } catch (error) {
+            console.info("Game sound is unavailable in this browser.", error);
+          }
+        }
+
+        function awardPoints(points, message) {
+          combo++;
+          const multiplier = Math.min(5, 1 + Math.floor(combo / 3));
+          const gained = points * multiplier;
+          score += gained;
+          popStars(playerX, playerY - jumpHeight, palette[1], 16);
+          playSound(420 + multiplier * 100);
+          document.getElementById("playStatus").textContent =
+            `${message} +${gained} ${multiplier > 1 ? `· x${multiplier} combo!` : ""}`;
+        }
+
         function performAction() {
           if (mode === "Platform") {
-            if (jumpHeight <= 0) jumpVelocity = 390;
+            if (jumpHeight <= 0) {
+              jumpVelocity = 480;
+              playSound(360);
+              document.getElementById("playStatus").textContent = "Boing! Nice jump!";
+            }
             return;
           }
           if (mode === "Racing") {
-            boostTime = 0.8;
-            score += 1;
-            document.getElementById("playStatus").textContent = `Turbo boost! Score ${score}`;
+            boostTime = 1.3;
+            playSound(280);
+            document.getElementById("playStatus").textContent = "🚀 TURBO BOOST! Go go go!";
             return;
           }
           if (mode === "Arcade") {
             playDirection = targetX > playerX ? 1 : -1;
             playVertical = targetY > playerY ? 1 : -1;
-            boostTime = 0.65;
-            document.getElementById("playStatus").textContent = "Star dash!";
+            boostTime = 0.9;
+            popStars(playerX, playerY, palette[0], 8);
+            document.getElementById("playStatus").textContent = "✨ Star dash!";
             return;
           }
           if (mode === "Rhythm") {
             const phase = beatTime % 1;
             const accuracy = Math.min(phase, 1 - phase);
             if (accuracy < 0.19) {
-              score += 10;
-              document.getElementById("playStatus").textContent = `Perfect beat! Score ${score}`;
+              awardPoints(10, "🎶 Perfect beat!");
             } else {
-              document.getElementById("playStatus").textContent = "Missed the beat — try again!";
+              combo = 0;
+              document.getElementById("playStatus").textContent = "Missed the beat — you got this!";
             }
             return;
           }
@@ -929,39 +997,31 @@
           if (mode === "Shooter") {
             effects.push({ x: playerX, y: playerY - 16, tx: targetX, ty: targetY, life: 0.2 });
             if (Math.abs(playerX - targetX) < 70) {
-              score += 10;
+              awardPoints(10, "💥 Alien zapped!");
               moveTarget();
-              document.getElementById("playStatus").textContent = `Zap! Alien tagged · ${score} points`;
             } else {
-              document.getElementById("playStatus").textContent = "Aim closer to the alien!";
+              playSound(180);
+              document.getElementById("playStatus").textContent = "Pew! Aim closer to the alien!";
             }
             return;
           }
           if (mode === "Puzzle") {
             puzzleMoves++;
             if (Math.abs(playerX - targetX) < 55 || puzzleMoves % 3 === 0) {
-              score += 10;
+              awardPoints(10, "💎 Gem combo!");
               puzzleMoves = 0;
               moveTarget();
-              document.getElementById("playStatus").textContent = `Gem match! Score ${score}`;
             } else {
-              document.getElementById("playStatus").textContent = `Nice move! ${3 - puzzleMoves} more to match`;
+              document.getElementById("playStatus").textContent = `Gem swapped! ${3 - puzzleMoves} more to match`;
             }
             return;
           }
           if (distance < (mode === "Fighting" ? 85 : 65)) {
-            score += mode === "Fighting" ? 15 : 10;
+            awardPoints(mode === "Fighting" ? 15 : 10, mode === "Fighting" ? "🥊 POW! Super punch!" :
+              mode === "Sports" ? "⚽ GOOOAL!" : mode === "Strategy" ? "🚩 Flag captured!" : "🗝️ Treasure found!");
             moveTarget();
-            const messages = {
-              Sports: "Goal! Great kick!",
-              Arcade: "Star collected!",
-              Strategy: "Flag captured!",
-              Fighting: "Pow! Nice punch!",
-              Adventure: "Treasure unlocked!"
-            };
-            document.getElementById("playStatus").textContent = `${messages[mode] || "Nice!"} Score ${score}`;
           } else {
-            document.getElementById("playStatus").textContent = "Move closer to your goal first!";
+            document.getElementById("playStatus").textContent = "Keep going! Move closer to your goal!";
           }
         }
 
@@ -975,6 +1035,17 @@
           if (secondClock >= 1) {
             secondClock -= 1;
             time--;
+          }
+          invulnerable = Math.max(0, invulnerable - dt);
+          powerupClock -= dt;
+          if (!powerup && powerupClock <= 0) {
+            powerup = { x: 30 + Math.random() * (width - 60), y: 50 + Math.random() * (height - 100), life: 6 };
+            powerupClock = 8;
+            document.getElementById("playStatus").textContent = "🍭 A power candy appeared!";
+          }
+          if (powerup) {
+            powerup.life -= dt;
+            if (powerup.life <= 0) powerup = null;
           }
           if (agentEnabled) {
             playDirection = targetX > playerX + 10 ? 1 : targetX < playerX - 10 ? -1 : 0;
@@ -993,10 +1064,23 @@
           jumpHeight = Math.max(0, jumpHeight + jumpVelocity * dt);
           jumpVelocity -= 900 * dt;
           if (jumpHeight <= 0) { jumpHeight = 0; jumpVelocity = 0; }
+          skyDots.forEach(dot => {
+            dot.x -= (12 + dot.size * 5) * dt;
+            if (dot.x < 0) { dot.x = width; dot.y = Math.random() * height; }
+          });
 
           ctx.clearRect(0, 0, width, height);
-          ctx.fillStyle = palette[2];
+          const sky = ctx.createLinearGradient(0, 0, width, height);
+          sky.addColorStop(0, palette[2]);
+          sky.addColorStop(1, "#171b36");
+          ctx.fillStyle = sky;
           ctx.fillRect(0, 0, width, height);
+          skyDots.forEach(dot => {
+            ctx.globalAlpha = 0.3 + Math.abs(Math.sin(beatTime * 2 + dot.phase)) * 0.55;
+            ctx.fillStyle = dot.size > 2 ? palette[1] : "#ffffff";
+            ctx.beginPath(); ctx.arc(dot.x, dot.y, dot.size, 0, Math.PI * 2); ctx.fill();
+          });
+          ctx.globalAlpha = 1;
           ctx.strokeStyle = `${palette[0]}33`;
           ctx.lineWidth = 1;
           for (let x = 24; x < width; x += 48) {
@@ -1010,7 +1094,7 @@
           ctx.font = "700 11px ui-monospace, monospace";
           ctx.fillText(`TARGET  ${targetX.toFixed(0)}:${targetY.toFixed(0)}`, 16, 22);
           ctx.textAlign = "right";
-          ctx.fillText(`★ ${score}     TIME ${time}s`, width - 16, 22);
+          ctx.fillText(`⭐ ${score}  ×${Math.min(5, 1 + Math.floor(combo / 3))}  💖${lives}  ${time}s`, width - 16, 22);
           ctx.textAlign = "left";
 
           ctx.fillStyle = palette[0];
@@ -1097,6 +1181,11 @@
             ctx.beginPath(); ctx.arc(targetX, targetY, 16, 0, Math.PI * 2); ctx.fill();
             ctx.strokeStyle = "#fff7be"; ctx.beginPath(); ctx.arc(targetX, targetY, 24, 0, Math.PI * 2); ctx.stroke();
           }
+          ctx.shadowBlur = 0;
+          ctx.font = "25px 'Apple Color Emoji','Segoe UI Emoji',sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(targetEmojis[mode] || "⭐", targetX, targetY + 9);
+          ctx.textAlign = "left";
 
           ctx.shadowBlur = 24;
           ctx.shadowColor = palette[0];
@@ -1121,6 +1210,13 @@
             ctx.lineTo(playerX + 22, drawPlayerY + 20);
             ctx.closePath();
             ctx.fill();
+          }
+          if (invulnerable <= 0 || Math.floor(beatTime * 14) % 2 === 0) {
+            ctx.shadowBlur = 0;
+            ctx.textAlign = "center";
+            ctx.font = "32px 'Apple Color Emoji','Segoe UI Emoji',sans-serif";
+            ctx.fillText(playerEmojis[mode] || "🦊", playerX, drawPlayerY + 12);
+            ctx.textAlign = "left";
           }
 
           ctx.shadowBlur = 14;
@@ -1155,6 +1251,29 @@
             ctx.closePath(); ctx.fill();
           }
           ctx.shadowBlur = 0;
+          ctx.textAlign = "center";
+          ctx.font = "28px 'Apple Color Emoji','Segoe UI Emoji',sans-serif";
+          ctx.fillText(monsterEmojis[gameIndex % monsterEmojis.length], enemyX, enemyY + 10);
+          ctx.textAlign = "left";
+
+          if (powerup) {
+            ctx.shadowBlur = 18;
+            ctx.shadowColor = "#ff8ac5";
+            ctx.textAlign = "center";
+            ctx.font = "30px 'Apple Color Emoji','Segoe UI Emoji',sans-serif";
+            ctx.fillText("🍭", powerup.x, powerup.y + 10);
+            ctx.textAlign = "left";
+            ctx.shadowBlur = 0;
+            if (Math.hypot(playerX - powerup.x, playerY - powerup.y) < 34) {
+              powerup = null;
+              lives = Math.min(5, lives + 1);
+              score += 25;
+              boostTime = 2;
+              popStars(playerX, playerY, "#ff78c8", 24);
+              playSound(900);
+              document.getElementById("playStatus").textContent = "🍭 Power candy! +25 points & a heart!";
+            }
+          }
 
           effects = effects.filter(effect => effect.life > 0);
           effects.forEach(effect => {
@@ -1172,9 +1291,46 @@
 
           const targetReached = Math.hypot(playerX - targetX, (mode === "Platform" ? drawPlayerY : playerY) - targetY) < (mode === "Platform" ? 38 : 34);
           if ((mode === "Arcade" || mode === "Adventure" || mode === "Platform" || mode === "Racing") && targetReached) {
-            score += 10;
+            awardPoints(10, mode === "Adventure" ? "🗝️ Treasure found!" : mode === "Platform" ? "⭐ Star collected!" : mode === "Racing" ? "🏁 Checkpoint!" : "🌟 Star collected!");
             moveTarget();
-            document.getElementById("playStatus").textContent = `${mode === "Adventure" ? "Found a treasure!" : mode === "Platform" ? "Platform star collected!" : mode === "Racing" ? "Checkpoint reached!" : "Star collected!"} Score ${score}`;
+          }
+
+          if (invulnerable <= 0 && Math.hypot(playerX - enemyX, playerY - enemyY) < 30) {
+            lives--;
+            combo = 0;
+            invulnerable = 1.4;
+            playerX = width * 0.5;
+            playerY = height * 0.78;
+            score = Math.max(0, score - 5);
+            popStars(enemyX, enemyY, "#ff718b", 18);
+            playSound(150);
+            if (lives <= 0) {
+              lives = 3;
+              document.getElementById("playStatus").textContent = "💖 Fresh hearts! Keep playing!";
+            } else {
+              document.getElementById("playStatus").textContent = `Whoops! A silly monster bonked you. ${lives} hearts left!`;
+            }
+          }
+
+          particles = particles.filter(particle => particle.life > 0);
+          particles.forEach(particle => {
+            particle.x += particle.vx * dt;
+            particle.y += particle.vy * dt;
+            particle.vy += 90 * dt;
+            particle.life -= dt;
+            ctx.globalAlpha = Math.max(0, particle.life);
+            ctx.fillStyle = particle.color;
+            ctx.beginPath();
+            ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+            ctx.fill();
+          });
+          ctx.globalAlpha = 1;
+          if (boostTime > 0) {
+            ctx.fillStyle = "#ffe178";
+            ctx.font = "900 16px ui-sans-serif,system-ui";
+            ctx.textAlign = "center";
+            ctx.fillText("SPEED BOOST!", width / 2, height - 14);
+            ctx.textAlign = "left";
           }
 
           if (time <= 0) {
